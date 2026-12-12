@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>Rắn săn mồi Toán 12</title>
+<meta name="claude:search" content="Trò chơi rắn săn mồi có câu hỏi trắc nghiệm Toán 12. Mỗi lần rắn ăn mồi sẽ hiện một câu hỏi về khảo sát hàm số, vectơ trong không gian Oxyz hoặc số đặc trưng của mẫu số liệu ghép nhóm. Trả lời đúng thì rắn dài thêm, sai thì chơi lại từ đầu. Giao diện giấy kẻ ô, chơi bằng bàn phím hoặc vuốt trên điện thoại. Còn gọi là Snake quiz.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap">
+<style>
+/* Layout: một cột 560px, bảng chơi vuông như tờ giấy kẻ ô; tiến độ chia 3 đoạn theo 12 / 16 / 20 câu. */
+:root{
+  --paper:#eef3f6; --card:#ffffff; --ink:#12263a; --muted:#566d7e; --line:#c4d3dd; --grid:#dbe6ed;
+  --snake:#0e7c6b; --snake-head:#0a5d50; --food:#e2552d; --ok:#17814a; --ok-bg:#e1f4e9; --bad:#c2352a; --bad-bg:#fbe5e2; --focus:#2563eb;
+  --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0e1a24; --card:#15242f; --ink:#e7f0f5; --muted:#93a8b7; --line:#2b4555; --grid:#1b2f3c;
+  --snake:#3ddc97; --snake-head:#9af0c6; --food:#ff7a59; --ok:#46d28a; --ok-bg:#133425; --bad:#ff6b5e; --bad-bg:#3b1a19; --focus:#7aa7ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0e1a24; --card:#15242f; --ink:#e7f0f5; --muted:#93a8b7; --line:#2b4555; --grid:#1b2f3c;
+  --snake:#3ddc97; --snake-head:#9af0c6; --food:#ff7a59; --ok:#46d28a; --ok-bg:#133425; --bad:#ff6b5e; --bad-bg:#3b1a19; --focus:#7aa7ff; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;
+  padding-block:16px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:1.6rem;font-weight:800;letter-spacing:-.01em;line-height:1.2;text-wrap:balance}
+.sub{margin:2px 0 0;color:var(--muted)}
+.by{margin:6px 0 0;font-size:.85rem;font-weight:600}
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:0}
+.stat b{display:block;font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.prog{display:flex;gap:6px}
+.seg{min-width:0}
+.seg i{display:block;height:8px;border-radius:4px;background:var(--grid);overflow:hidden}
+.seg i u{display:block;height:100%;width:0;background:var(--snake);transition:width .3s}
+.seg small{display:block;margin-top:3px;font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.cur small{color:var(--ink);font-weight:600}
+.board{position:relative;width:100%;aspect-ratio:1;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--card);touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;
+  background:color-mix(in srgb,var(--paper) 90%,transparent)}
+.ov h2{margin:0;font-size:1.5rem;font-weight:800;text-wrap:balance}
+.ov p{margin:0;max-width:40ch;color:var(--muted)}
+.ov ul{margin:0;padding:0;list-style:none;max-width:42ch;color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap:4px}
+.btn{background:var(--ink);color:var(--paper);border:0;border-radius:8px;padding:12px 22px;font-weight:600;min-height:48px}
+.btn:hover{opacity:.9}
+.dpad{display:none;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:6px;justify-content:center}
+.dpad button{background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:1.3rem;touch-action:manipulation}
+.dpad button:active{background:var(--grid)}
+.dpad .u{grid-column:2;grid-row:1}.dpad .l{grid-column:1;grid-row:2}.dpad .d{grid-column:2;grid-row:2}.dpad .r{grid-column:3;grid-row:2}
+@media (pointer:coarse){.dpad{display:grid}}
+.hint{margin:0;color:var(--muted);font-size:.85rem;text-align:center}
+.modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(6,14,22,.55);
+  padding-block:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-bottom,0px));padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;width:100%;max-width:560px;max-height:100%;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.8rem;color:var(--muted)}
+.pill{background:var(--ink);color:var(--paper);border-radius:99px;padding:2px 10px;font-weight:600}
+.qtext{margin:0;font-size:1.1rem;font-weight:600;line-height:1.5}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;min-width:0}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt b{flex:none;width:26px;height:26px;border-radius:6px;background:var(--grid);display:grid;place-items:center;font-size:.85rem}
+.opt span{min-width:0;overflow-wrap:anywhere;padding-top:2px}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--ok);background:var(--ok-bg)}
+.opt.bad{border-color:var(--bad);background:var(--bad-bg)}
+.opt.ok b{background:var(--ok);color:#fff}.opt.bad b{background:var(--bad);color:#fff}
+.fb{border-radius:10px;padding:10px 12px;font-size:.92rem}
+.fb strong{display:block;margin-bottom:2px}
+.fb.ok{background:var(--ok-bg)}.fb.bad{background:var(--bad-bg)}
+@media (prefers-reduced-motion:reduce){.seg i u{transition:none}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <h1>Rắn săn mồi Toán 12</h1>
+    <p class="sub">Ăn mồi, trả lời đúng để rắn dài thêm. Trả lời sai hoặc chạm tường là chơi lại từ đầu.</p>
+    <p class="by">Tác giả: Thầy Phùng Quang Huy · Trường THPT Lê Văn Thiêm</p>
+  </header>
+  <section class="hud" aria-label="Thông tin lượt chơi">
+    <div class="stat"><b id="sSolved">0</b><span>Câu đúng</span></div>
+    <div class="stat"><b id="sLen">3</b><span>Độ dài rắn</span></div>
+    <div class="stat"><b id="sBest">0</b><span>Kỷ lục</span></div>
+  </section>
+  <div class="prog" id="prog" aria-label="Tiến độ theo mức độ"></div>
+  <div class="board" id="board">
+    <canvas id="cv"></canvas>
+    <div class="ov" id="ov">
+      <h2 id="ovT"></h2>
+      <p id="ovP"></p>
+      <ul id="ovL"></ul>
+      <button class="btn" id="ovB"></button>
+    </div>
+  </div>
+  <div class="dpad" aria-label="Nút điều khiển">
+    <button class="u" id="bU" aria-label="Lên">▲</button>
+    <button class="l" id="bL" aria-label="Sang trái">◀</button>
+    <button class="d" id="bD" aria-label="Xuống">▼</button>
+    <button class="r" id="bR" aria-label="Sang phải">▶</button>
+  </div>
+  <p class="hint">Phím mũi tên hoặc WASD để di chuyển. Khi có câu hỏi, bấm đáp án hoặc phím 1–4.</p>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="qText">
+    <div class="meta"><span class="pill" id="qTier"></span><span id="qNo"></span><span id="qTopic"></span></div>
+    <p class="qtext" id="qText"></p>
+    <div class="opts" id="opts"></div>
+    <div class="fb" id="fb" hidden></div>
+    <button class="btn" id="next" hidden></button>
+  </div>
+</div>
+
+<script>
+(function(){
+const N=20,C=30,TOTAL=48;
+const TIERS=[{name:'Nhận biết',n:12,speed:170},{name:'Thông hiểu',n:16,speed:140},{name:'Vận dụng',n:20,speed:115}];
+const TOPIC={H:'Khảo sát hàm số',V:'Vectơ và hệ trục tọa độ Oxyz',S:'Số đặc trưng mẫu ghép nhóm'};
+const $=id=>document.getElementById(id);
+
+/* Quy ước: đáp án đúng luôn ở vị trí đầu tiên của o; thứ tự được xáo khi chơi. */
+const W='[40; 50): 4, [50; 60): 6, [60; 70): 8, [70; 80): 2';
+const Q1=[
+{t:'H',q:'Đạo hàm của hàm số y = x³ − 3x là',o:['y′ = 3x² − 3','y′ = 3x² + 3','y′ = x² − 3','y′ = 3x − 3'],e:'(xⁿ)′ = n·xⁿ⁻¹ nên (x³)′ = 3x² và (3x)′ = 3.'},
+{t:'H',q:'Nếu f′(x) > 0 với mọi x thuộc khoảng (a; b) thì hàm số y = f(x) trên khoảng đó',o:['đồng biến','nghịch biến','không đổi','chỉ có cực tiểu'],e:'Đạo hàm dương trên một khoảng thì hàm số đồng biến trên khoảng đó.'},
+{t:'H',q:'Tiệm cận đứng của đồ thị hàm số y = (2x + 1)/(x − 1) là đường thẳng',o:['x = 1','x = 2','x = −1','y = 2'],e:'Mẫu bằng 0 tại x = 1 còn tử bằng 3 ≠ 0, nên x = 1 là tiệm cận đứng.'},
+{t:'H',q:'Hàm số y = x² − 4x + 3 đạt cực tiểu tại',o:['x = 2','x = −2','x = 4','x = 1'],e:'y′ = 2x − 4 = 0 ⇔ x = 2, và y′ đổi dấu từ âm sang dương.'},
+{t:'V',q:'Cho a = (1; 2; 3) và b = (2; −1; 0). Tọa độ của a + b là',o:['(3; 1; 3)','(−1; 3; 3)','(3; 3; 3)','(1; 1; 3)'],e:'Cộng từng tọa độ: (1 + 2; 2 − 1; 3 + 0) = (3; 1; 3).'},
+{t:'V',q:'Độ dài của vectơ a = (1; 2; 2) bằng',o:['3','5','9','√5'],e:'|a| = √(1² + 2² + 2²) = √9 = 3.'},
+{t:'V',q:'Cho a = (1; 2; 3) và b = (4; −1; 2). Tích vô hướng a·b bằng',o:['8','6','10','4'],e:'a·b = 1·4 + 2·(−1) + 3·2 = 4 − 2 + 6 = 8.'},
+{t:'V',q:'Trung điểm của đoạn AB với A(1; 2; 3) và B(3; 4; 5) có tọa độ',o:['(2; 3; 4)','(4; 6; 8)','(1; 1; 1)','(2; 2; 2)'],e:'Tọa độ trung điểm bằng trung bình cộng tọa độ hai đầu mút.'},
+{t:'S',q:'Khoảng biến thiên của mẫu số liệu ghép nhóm là hiệu giữa',o:['đầu mút phải của nhóm cuối và đầu mút trái của nhóm đầu','tần số lớn nhất và tần số nhỏ nhất','giá trị đại diện lớn nhất và nhỏ nhất','tứ phân vị thứ ba và thứ nhất'],e:'R = (đầu mút phải của nhóm cuối) − (đầu mút trái của nhóm đầu).'},
+{t:'S',q:'Khoảng tứ phân vị ΔQ của mẫu số liệu ghép nhóm được tính bằng',o:['Q₃ − Q₁','Q₃ + Q₁','Q₂ − Q₁','Q₃ − Q₂'],e:'ΔQ = Q₃ − Q₁.'},
+{t:'S',q:'Độ lệch chuẩn của mẫu số liệu ghép nhóm là',o:['căn bậc hai của phương sai','bình phương của phương sai','hiệu của số trung bình và trung vị','một nửa khoảng biến thiên'],e:'s = √(s²).'},
+{t:'S',q:'Một mẫu ghép nhóm có nhóm đầu là [0; 10) và nhóm cuối là [40; 50). Khoảng biến thiên của mẫu bằng',o:['50','40','45','10'],e:'R = 50 − 0 = 50.'}
+];
+const Q2=[
+{t:'H',q:'Hàm số y = x³ − 3x² nghịch biến trên khoảng',o:['(0; 2)','(−∞; 0)','(2; +∞)','(−2; 0)'],e:'y′ = 3x² − 6x = 3x(x − 2) < 0 ⇔ 0 < x < 2.'},
+{t:'H',q:'Giá trị cực đại của hàm số y = −x³ + 3x + 1 bằng',o:['3','−1','1','5'],e:'y′ = −3x² + 3 = 0 ⇔ x = ±1. Cực đại tại x = 1: y(1) = −1 + 3 + 1 = 3.'},
+{t:'H',q:'Đồ thị hàm số y = (2x + 1)/(x − 1) có tiệm cận ngang là',o:['y = 2','y = 1','x = 2','y = −1'],e:'Khi x → ±∞ thì y → 2/1 = 2.'},
+{t:'H',q:'Giá trị lớn nhất của hàm số y = x³ − 3x + 1 trên đoạn [0; 2] bằng',o:['3','1','−1','2'],e:'y′ = 0 ⇔ x = 1. y(0) = 1, y(1) = −1, y(2) = 3. Giá trị lớn nhất là 3.'},
+{t:'H',q:'Hàm số y = x⁴ − 2x² + 1 có bao nhiêu điểm cực trị?',o:['3','1','2','0'],e:'y′ = 4x(x² − 1) có 3 nghiệm đơn x = −1, 0, 1 nên hàm số có 3 điểm cực trị.'},
+{t:'V',q:'Cho A(1; 2; 3) và B(4; 6; 3). Độ dài đoạn AB bằng',o:['5','7','√7','25'],e:'AB = (3; 4; 0), |AB| = √(9 + 16) = 5.'},
+{t:'V',q:'Hai vectơ a = (1; 2; m) và b = (2; 4; 6) cùng phương khi m bằng',o:['3','6','2','12'],e:'b = 2a nên 6 = 2m, suy ra m = 3.'},
+{t:'V',q:'Cho a = (1; 2; m) và b = (2; 1; 1). Hai vectơ vuông góc với nhau khi m bằng',o:['−4','4','0','−2'],e:'a·b = 2 + 2 + m = 0 ⇔ m = −4.'},
+{t:'V',q:'Trọng tâm tam giác ABC với A(1; 0; 2), B(2; 3; −1), C(3; 3; 5) có tọa độ',o:['(2; 2; 2)','(6; 6; 6)','(1; 2; 2)','(2; 3; 2)'],e:'Lấy trung bình cộng tọa độ ba đỉnh: (6/3; 6/3; 6/3) = (2; 2; 2).'},
+{t:'V',q:'Hình chiếu vuông góc của M(3; −2; 5) lên mặt phẳng (Oxy) có tọa độ',o:['(3; −2; 0)','(0; 0; 5)','(3; 0; 5)','(0; −2; 5)'],e:'Hình chiếu lên (Oxy) giữ nguyên x, y và cho z = 0.'},
+{t:'S',q:'Cân nặng của 20 học sinh: '+W+' (kg, theo nhóm: số em). Cân nặng trung bình là',o:['59 kg','60 kg','58 kg','62 kg'],e:'(4·45 + 6·55 + 8·65 + 2·75)/20 = 1180/20 = 59.'},
+{t:'S',q:'Cân nặng của 20 học sinh: '+W+'. Biết số trung bình là 59 kg. Phương sai của mẫu số liệu là',o:['84','42','1 680','9,17'],e:'s² = (4·14² + 6·4² + 8·6² + 2·16²)/20 = 1680/20 = 84.'},
+{t:'S',q:'Cân nặng của 20 học sinh: '+W+'. Tứ phân vị thứ nhất Q₁ gần nhất với',o:['51,67','52','50,5','55'],e:'n/4 = 5 thuộc nhóm [50; 60): Q₁ = 50 + (5 − 4)/6 · 10 ≈ 51,67.'},
+{t:'S',q:'Nếu cộng thêm 5 vào mọi giá trị của mẫu số liệu thì phương sai của mẫu',o:['không đổi','tăng thêm 5','tăng thêm 25','tăng gấp 5 lần'],e:'Phép tịnh tiến các giá trị không làm thay đổi độ phân tán.'},
+{t:'S',q:'Nếu nhân mọi giá trị của mẫu số liệu với 2 thì độ lệch chuẩn',o:['nhân với 2','nhân với 4','không đổi','cộng thêm 2'],e:'Độ lệch chuẩn mới bằng 2s (phương sai nhân với 4).'},
+{t:'S',q:'Thời gian tự học (phút) của 20 học sinh: [0; 10): 3, [10; 20): 7, [20; 30): 6, [30; 40): 4. Thời gian trung bình là',o:['20,5 phút','20 phút','21 phút','19,5 phút'],e:'(3·5 + 7·15 + 6·25 + 4·35)/20 = 410/20 = 20,5.'}
+];
+/* Vận dụng: giữ nguyên thứ tự, độ khó tăng dần. */
+const Q3=[
+{t:'V',q:'Hai lực F₁ = (2; 1; 3) và F₂ = (1; −1; 2) cùng tác dụng lên một vật. Để vật cân bằng cần thêm lực F₃ có tọa độ',o:['(−3; 0; −5)','(3; 0; 5)','(1; 2; 1)','(−1; −2; −1)'],e:'Cân bằng khi F₁ + F₂ + F₃ = 0 nên F₃ = −(3; 0; 5) = (−3; 0; −5).'},
+{t:'H',q:'Tìm tất cả giá trị của m để hàm số y = x³ − 3x² + mx đồng biến trên ℝ',o:['m ≥ 3','m ≤ 3','m ≥ 9','m ≤ 9'],e:'y′ = 3x² − 6x + m ≥ 0 với mọi x ⇔ Δ′ = 9 − 3m ≤ 0 ⇔ m ≥ 3.'},
+{t:'S',q:'Thời gian tự học (phút) của 20 học sinh: [0; 10): 3, [10; 20): 7, [20; 30): 6, [30; 40): 4. Độ lệch chuẩn của mẫu gần nhất với',o:['9,73','94,75','9,47','10,2'],e:'Trung bình 20,5. s² = (3·15,5² + 7·5,5² + 6·4,5² + 4·14,5²)/20 = 1895/20 = 94,75, nên s ≈ 9,73.'},
+{t:'V',q:'Cho |a| = 2, |b| = 3 và góc giữa a, b bằng 60°. Độ dài vectơ a + b bằng',o:['√19','√13','5','√7'],e:'a·b = 2·3·cos 60° = 3. |a + b|² = 4 + 9 + 2·3 = 19.'},
+{t:'H',q:'Giá trị nhỏ nhất của hàm số y = x + 4/x trên khoảng (0; +∞) bằng',o:['4','2','5','8'],e:'y′ = 1 − 4/x² = 0 ⇔ x = 2; y′ đổi dấu từ âm sang dương nên giá trị nhỏ nhất là y(2) = 4.'},
+{t:'V',q:'Cho A(1; 2; 3), B(2; 0; 1), C(4; 1; 2). Điểm D để ABCD là hình bình hành có tọa độ',o:['(3; 3; 4)','(5; −1; 0)','(−1; 1; 2)','(7; 3; 6)'],e:'ABCD là hình bình hành ⇔ AB = DC ⇔ D = A + C − B = (3; 3; 4).'},
+{t:'S',q:'Cân nặng của 20 học sinh: '+W+'. Khoảng tứ phân vị ΔQ gần nhất với',o:['14,58','15','10','20'],e:'Q₁ ≈ 51,67. 3n/4 = 15 thuộc nhóm [60; 70): Q₃ = 60 + (15 − 10)/8 · 10 = 66,25. ΔQ ≈ 14,58.'},
+{t:'H',q:'Đồ thị hàm số y = (x² + x + 1)/(x − 1) có tiệm cận xiên là',o:['y = x + 2','y = x + 1','y = x − 2','y = 2x + 1'],e:'Chia đa thức: y = x + 2 + 3/(x − 1), nên tiệm cận xiên là y = x + 2.'},
+{t:'V',q:'Tam giác ABC có A(1; 2; 3), B(3; 0; 1), C(2; 1; 4). Diện tích tam giác ABC bằng',o:['2√2','√2','4√2','3√2'],e:'AB = (2; −2; −2), AC = (1; −1; 1). cos A = AB·AC/(|AB|·|AC|) = 2/(2√3·√3) = 1/3 nên sin A = 2√2/3. S = ½·2√3·√3·(2√2/3) = 2√2.'},
+{t:'S',q:'Mẫu ghép nhóm có [0; 10): 4, [10; 20): x, [20; 30): 6 và số trung bình bằng 16. Giá trị của x là',o:['10','8','12','6'],e:'(4·5 + 15x + 6·25)/(10 + x) = 16 ⇔ 170 + 15x = 160 + 16x ⇔ x = 10.'},
+{t:'H',q:'Giá trị lớn nhất của hàm số y = (x + 1)/(x² + 3) trên ℝ bằng',o:['1/2','1/3','1','1/4'],e:'y′ = (−x² − 2x + 3)/(x² + 3)² = 0 ⇔ x = 1 hoặc x = −3. Ta có y(1) = 1/2, y(−3) = −1/6 và y → 0 khi x → ±∞, nên giá trị lớn nhất là 1/2.'},
+{t:'V',q:'Cho A(1; 2; 3) và B(−1; 0; 1). Điểm M thuộc trục Oz sao cho MA = MB có tọa độ',o:['(0; 0; 3)','(0; 0; −3)','(0; 0; 2)','(0; 0; 1)'],e:'M(0; 0; m): MA² = 5 + (3 − m)², MB² = 1 + (1 − m)². Cho bằng nhau được 14 − 6m = 2 − 2m, suy ra m = 3.'},
+{t:'S',q:'Mẫu ghép nhóm có [0; 10): 4, [10; 20): 10, [20; 30): 6. Độ lệch chuẩn của mẫu bằng',o:['7','49','6','8'],e:'Trung bình = 16. s² = (4·25 + 10·225 + 6·625)/20 − 16² = 305 − 256 = 49, nên s = 7.'},
+{t:'H',q:'Tìm m để hàm số y = x³ − 3mx² + 3(m² − 1)x đạt cực đại tại x = 1',o:['m = 2','m = 0','m = 1','m = 0 hoặc m = 2'],e:'y′(1) = 3m² − 6m = 0 ⇔ m = 0 hoặc m = 2. Có y″ = 6x − 6m nên y″(1) = 6 − 6m < 0 ⇔ m > 1. Vậy m = 2.'},
+{t:'V',q:'Cho hình hộp ABCD.A′B′C′D′ có A(1; 0; 1), B(2; 1; 2), D(1; −1; 1), A′(1; 2; 3). Tọa độ điểm C′ là',o:['(2; 2; 4)','(3; 1; 5)','(2; 0; 2)','(1; 2; 4)'],e:'C = B + D − A = (2; 0; 2). AA′ = (0; 2; 2) nên C′ = C + AA′ = (2; 2; 4).'},
+{t:'S',q:'Thời gian chạy (giây): [10; 20): 4, [20; 30): 9, [30; 40): 12, [40; 50): 10, [50; 60): 5. Khoảng tứ phân vị ΔQ gần nhất với',o:['18,33','17,5','20','15'],e:'n = 40. n/4 = 10: Q₁ = 20 + (10 − 4)/9 · 10 ≈ 26,67. 3n/4 = 30: Q₃ = 40 + (30 − 25)/10 · 10 = 45. ΔQ ≈ 18,33.'},
+{t:'H',q:'Phương trình x³ − 3x = m có ba nghiệm phân biệt khi và chỉ khi',o:['−2 < m < 2','m > 2','−1 < m < 1','m < −2 hoặc m > 2'],e:'f(x) = x³ − 3x có cực đại f(−1) = 2 và cực tiểu f(1) = −2. Đường y = m cắt đồ thị tại ba điểm khi −2 < m < 2.'},
+{t:'V',q:'Cho A(1; 2; 3), B(3; 4; 1). Điểm M thay đổi trên mặt phẳng (Oxy). Giá trị nhỏ nhất của MA + MB bằng',o:['2√6','2√3','6','4√2'],e:'A, B nằm cùng phía so với (Oxy). Lấy B′(3; 4; −1) đối xứng với B qua (Oxy): MA + MB = MA + MB′ ≥ AB′ = √(4 + 4 + 16) = 2√6.'},
+{t:'H',q:'Từ tấm tôn hình vuông cạnh 12 cm, cắt bỏ bốn hình vuông cạnh x ở bốn góc rồi gập thành hộp không nắp. Thể tích lớn nhất của hộp bằng',o:['128 cm³','108 cm³','144 cm³','96 cm³'],e:'V(x) = x(12 − 2x)², 0 < x < 6. V′ = 12(x − 2)(x − 6) = 0 ⇔ x = 2, V′ đổi dấu từ dương sang âm. V(2) = 2·8² = 128.'},
+{t:'S',q:'Mẫu ghép nhóm có [0; 10): 4, [10; 20): 10, [20; 30): 11. Phương sai của mẫu bằng',o:['52,16','49','54,2','56,16'],e:'n = 25, trung bình = 445/25 = 17,8. s² = (4·25 + 10·225 + 11·625)/25 − 17,8² = 369 − 316,84 = 52,16.'}
+];
+
+/* ---- Bộ sinh câu hỏi: số liệu ngẫu nhiên, đáp án tính bằng code ---- */
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pk=a=>a[ri(0,a.length-1)];
+const nz=(a,b)=>{let x;do x=ri(a,b);while(!x);return x};
+const sg=()=>Math.random()<.5?-1:1;
+const num=x=>String(+x.toFixed(2)).replace('.',',').replace('-','−');
+const vec=(a,b,c)=>'('+[a,b,c].map(num).join('; ')+')';
+const v3=v=>vec(v[0],v[1],v[2]);
+const SUP=['⁰','¹','²','³','⁴'];
+const poly=t=>{let s='';t.forEach(([c,p])=>{if(!c)return;const a=Math.abs(c),m=a===1&&p>0?'':String(a),v=p?'x'+(p>1?SUP[p]:''):'';s+=(s?(c<0?' − ':' + '):(c<0?'−':''))+m+v});return s||'0'};
+const sq=n=>{let s=1;for(let k=2;k*k<=n;k++)while(n%(k*k)===0){n/=k*k;s*=k}return s===1?(n===1?'1':'√'+n):n===1?String(s):s+'√'+n};
+const rt=n=>'√'+n+(sq(n)!=='√'+n?' = '+sq(n):'');
+const sqfree=n=>{for(let k=2;k*k<=n;k++)if(n%(k*k)===0)return false;return true};
+const iv=(a,b)=>'('+(a===-Infinity?'−∞':num(a))+'; '+(b===Infinity?'+∞':num(b))+')';
+const mk=(t,q,c,w,e)=>({t,q,o:[...new Set([c,...w])].slice(0,4),e});
+const G=(tier,t,d,f)=>({tier,t,d,gen:()=>{for(let i=0;i<60;i++){const r=f();if(r&&r.o.length===4)return r}throw Error('gen '+t+d)}});
+const r3=()=>[ri(-5,5),ri(-5,5),ri(-5,5)];
+const lin=(a,b)=>poly([[a,1],[b,0]]);
+const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+const add=(a,b)=>a.map((x,i)=>x+b[i]);
+
+/* bảng số liệu ghép nhóm */
+const tab=(k,w,s,lo,hi)=>Array.from({length:k},(_,i)=>[s+i*w,s+(i+1)*w,ri(lo,hi)]);
+const ts=t=>t.map(([l,h,f])=>'['+l+'; '+h+'): '+f).join(', ');
+const N_=t=>t.reduce((s,g)=>s+g[2],0);
+const mean=t=>t.reduce((s,[l,h,f])=>s+f*(l+h)/2,0)/N_(t);
+const varr=(t,den)=>{const m=mean(t);return t.reduce((s,[l,h,f])=>s+f*((l+h)/2-m)**2,0)/(den||N_(t))};
+const qt=(t,p)=>{const n=N_(t);let c=0;for(const g of t){if(c+g[2]>=n*p)return{v:g[0]+(n*p-c)/g[2]*(g[1]-g[0]),g,c};c+=g[2]}};
+const CTX=[['Thời gian tự học mỗi ngày (phút)','học sinh',[0,10,20],[10]],['Cân nặng (kg)','học sinh',[40,45,50],[5,10]],['Chiều cao (cm)','học sinh',[140,150],[5,10]],['Thời gian chạy 100 m (giây)','học sinh',[10,12,14],[2,4]],['Quãng đường đi làm mỗi ngày (km)','nhân viên',[0,5,10],[5]]];
+const mt=(k,lo,hi)=>{const[c,s,st,wd]=pk(CTX),t=tab(k,pk(wd),pk(st),lo,hi);return{t,h:c+' của '+N_(t)+' '+s+' (nhóm: số '+s+'): '+ts(t)+'.'}};
+const sumsq=t=>t.reduce((s,[l,h,f])=>s+f*((l+h)/2)**2,0)/N_(t);
+
+/* hàm bậc ba có hai điểm tới hạn nguyên p < q */
+const cub=()=>{const p=ri(-3,1),q=p+2*ri(1,2),d=ri(-3,3),c2=-3*(p+q)/2,c1=3*p*q;return{p,q,d,c2,c1,f:x=>x**3+c2*x*x+c1*x+d,txt:poly([[1,3],[c2,2],[c1,1],[d,0]])}};
+
+const MK=[];
+Q1.forEach((q,i)=>MK.push({tier:0,t:q.t,d:i,gen:()=>q,st:1}));
+Q2.forEach((q,i)=>MK.push({tier:1,t:q.t,d:i,gen:()=>q,st:1}));
+Q3.forEach((q,i)=>MK.push({tier:2,t:q.t,d:i+1,gen:()=>q,st:1}));
+
+/* ===== Nhận biết ===== */
+MK.push(
+G(0,'H',0,()=>{const a=ri(1,3),b=nz(-4,4),c=nz(-5,5),d=nz(-5,5),ok=poly([[3*a,2],[2*b,1],[c,0]]);
+ return mk('H','Đạo hàm của hàm số y = '+poly([[a,3],[b,2],[c,1],[d,0]])+' là','y′ = '+ok,['y′ = '+poly([[3*a,2],[b,1],[c,0]]),'y′ = '+poly([[3*a,2],[2*b,1],[c+d,0]]),'y′ = '+poly([[a,2],[2*b,1],[c,0]]),'y′ = '+poly([[3*a,2],[2*b,1],[-c,0]])],'(xⁿ)′ = n·xⁿ⁻¹ và đạo hàm của hằng số bằng 0, nên y′ = '+ok+'.')}),
+G(0,'H',1,()=>{const a=nz(-3,3),k=nz(-3,3),b=nz(-4,4);if(b+a*k===0)return;
+ return mk('H','Tiệm cận đứng của đồ thị hàm số y = ('+lin(a,b)+')/('+lin(1,-k)+') là đường thẳng','x = '+num(k),['x = '+num(-k),'y = '+num(a),'y = '+num(k)],'Mẫu bằng 0 tại x = '+num(k)+' còn tử bằng '+num(b+a*k)+' ≠ 0, nên x = '+num(k)+' là tiệm cận đứng.')}),
+G(0,'H',2,()=>{const a=ri(1,3),x0=nz(-3,3),b=-2*a*x0,c=ri(-4,4);
+ return mk('H','Hàm số y = '+poly([[a,2],[b,1],[c,0]])+' đạt cực tiểu tại','x = '+num(x0),['x = '+num(-x0),'x = '+num(x0+1),'x = '+num(x0-1)],'y′ = '+lin(2*a,b)+' = 0 ⇔ x = '+num(x0)+', và hệ số của x² dương nên đó là điểm cực tiểu.')}),
+G(0,'H',3,()=>{const p=nz(-4,4),c=ri(-3,3);
+ return mk('H','Hàm số y = '+poly([[1,2],[-2*p,1],[c,0]])+' đồng biến trên khoảng',iv(p,Infinity),[iv(-Infinity,p),iv(-p,Infinity),iv(-Infinity,-p)],'y′ = '+lin(2,-2*p)+' > 0 ⇔ x > '+num(p)+'.')}),
+G(0,'V',0,()=>{const a=[nz(-5,5),ri(-5,5),nz(-5,5)],b=[nz(-5,5),nz(-5,5),ri(-5,5)],op=ri(0,1),r=op?sub(a,b):add(a,b);
+ return mk('V','Cho a = '+v3(a)+' và b = '+v3(b)+'. Tọa độ của '+(op?'a − b':'a + b')+' là',v3(r),[add(a,b),sub(a,b),sub(b,a),a.map((x,i)=>-x-b[i])].map(v3),'Thực hiện phép toán trên từng tọa độ: '+v3(r)+'.')}),
+G(0,'V',1,()=>{const t=pk([[1,2,2,3],[2,3,6,7],[2,6,9,11],[4,4,7,9],[1,4,8,9],[6,6,7,11]]),s=shuffle(t.slice(0,3)).map(x=>x*sg()),l=t[3];
+ return mk('V','Độ dài của vectơ a = '+v3(s)+' bằng',String(l),[String(l*l),'√'+l,String(s.reduce((x,y)=>x+Math.abs(y),0)),String(l+1)],'|a| = √('+s.map(x=>x*x).join(' + ')+') = √'+l*l+' = '+l+'.')}),
+G(0,'V',2,()=>{const a=[nz(-4,4),nz(-4,4),nz(-4,4)],b=[nz(-4,4),nz(-4,4),nz(-4,4)],c=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ return mk('V','Cho a = '+v3(a)+' và b = '+v3(b)+'. Tích vô hướng a·b bằng',num(c),[num(c+2),num(c-2),num(-c),num(a[0]*b[0]+a[1]*b[1])],'a·b = '+a.map((x,i)=>'('+num(x)+')·('+num(b[i])+')').join(' + ')+' = '+num(c)+'.')}),
+G(0,'V',3,()=>{const A=r3(),D=[nz(-3,3),ri(-3,3),nz(-3,3)],B=A.map((x,i)=>x+2*D[i]),M=A.map((x,i)=>x+D[i]);
+ return mk('V','Trung điểm của đoạn AB với A'+v3(A)+' và B'+v3(B)+' có tọa độ',v3(M),[v3(add(A,B)),v3(sub(B,A)),v3([M[0]+1,M[1],M[2]])],'Tọa độ trung điểm bằng trung bình cộng tọa độ hai đầu mút.')}),
+G(0,'V',4,()=>{const A=r3(),B=r3(),r=sub(B,A);
+ return mk('V','Cho A'+v3(A)+' và B'+v3(B)+'. Tọa độ vectơ AB là',v3(r),[v3(sub(A,B)),v3(add(A,B)),v3([r[0],-r[1],r[2]])],'AB = (xB − xA; yB − yA; zB − zA) = '+v3(r)+'.')}),
+G(0,'S',0,()=>{const l=pk([0,10,20,40,50,140,150]),w=pk([5,10,20]);
+ return mk('S','Giá trị đại diện của nhóm ['+l+'; '+(l+w)+') là',num(l+w/2),[num(l),num(l+w),num(w)],'Giá trị đại diện bằng trung bình cộng hai đầu mút: ('+l+' + '+(l+w)+')/2 = '+num(l+w/2)+'.')}),
+G(0,'S',1,()=>{const{t,h}=mt(5,2,10),R=t[4][1]-t[0][0];
+ return mk('S',h+' Khoảng biến thiên của mẫu số liệu là',num(R),[num(t[4][1]),num(R-(t[0][1]-t[0][0])),num(N_(t)),num(R+(t[0][1]-t[0][0]))],'R = (đầu mút phải của nhóm cuối) − (đầu mút trái của nhóm đầu) = '+t[4][1]+' − '+t[0][0]+' = '+R+'.')}),
+G(0,'S',2,()=>{const{t,h}=mt(4,2,10),n=N_(t);
+ return mk('S',h+' Cỡ mẫu của mẫu số liệu là',String(n),[String(n+1),String(n-1),String(Math.max(...t.map(g=>g[2]))),'4'],'Cỡ mẫu bằng tổng các tần số: '+t.map(g=>g[2]).join(' + ')+' = '+n+'.')}),
+G(0,'S',3,()=>{const{t,h}=mt(5,2,10),r=qt(t,.25),gs=t.map(g=>'['+g[0]+'; '+g[1]+')'),c=gs[t.indexOf(r.g)];
+ return mk('S',h+' Nhóm chứa tứ phân vị thứ nhất Q₁ là',c,shuffle(gs.filter(x=>x!==c)),'n = '+N_(t)+', n/4 = '+num(N_(t)/4)+'. Tần số tích lũy đầu tiên không nhỏ hơn n/4 nằm ở nhóm '+c+'.')})
+);
+
+/* ===== Thông hiểu ===== */
+const vr=(tier,k,d)=>G(tier,'S',d,()=>{const{t,h}=mt(k,2,9),n=N_(t),v=varr(t);
+ return mk('S',h+' Phương sai của mẫu số liệu gần nhất với',num(v),[num(Math.sqrt(v)),num(varr(t,n-1)),num(sumsq(t)),num(v+ri(3,8))],'Số trung bình x̄ = '+num(mean(t))+'. s² = Σ fᵢ(xᵢ − x̄)²/n ≈ '+num(v)+'.')});
+MK.push(
+G(1,'H',0,()=>{const c=cub(),{p,q}=c;
+ return mk('H','Hàm số y = '+c.txt+' nghịch biến trên khoảng',iv(p,q),[iv(-Infinity,p),iv(q,Infinity),iv(-q,-p),iv(p,Infinity)],'y′ = '+poly([[3,2],[2*c.c2,1],[c.c1,0]])+' có hai nghiệm '+num(p)+' và '+num(q)+'; y′ < 0 trong khoảng giữa hai nghiệm.')}),
+G(1,'H',1,()=>{const c=cub(),{p,q,f}=c,mx=ri(0,1),v=mx?f(p):f(q),o=mx?f(q):f(p),x=mx?p:q;
+ return mk('H','Giá trị '+(mx?'cực đại':'cực tiểu')+' của hàm số y = '+c.txt+' bằng',num(v),[num(o),num(v+2),num(v-2),num(x)],'y′ = 0 ⇔ x = '+num(p)+' hoặc x = '+num(q)+'. Hệ số của x³ dương nên x = '+num(p)+' là điểm cực đại, x = '+num(q)+' là điểm cực tiểu. Giá trị '+(mx?'cực đại':'cực tiểu')+' là y('+num(x)+') = '+num(v)+'.')}),
+G(1,'H',2,()=>{const a=nz(-3,3),k=nz(-3,3),b=nz(-4,4);if(b+a*k===0)return;
+ return mk('H','Đồ thị hàm số y = ('+lin(a,b)+')/('+lin(1,-k)+') có tiệm cận ngang là','y = '+num(a),['y = '+num(k),'x = '+num(a),'y = '+num(-a),'x = '+num(k)],'Khi x → ±∞, y → '+num(a)+'/1 = '+num(a)+'.')}),
+G(1,'H',3,()=>{const a=nz(-2,2),b=nz(-4,4),c=ri(-3,3),n=a*b<0?3:1;
+ return mk('H','Hàm số y = '+poly([[a,4],[b,2],[c,0]])+' có bao nhiêu điểm cực trị?',String(n),['0','1','2','3'].filter(x=>x!==String(n)),'y′ = '+poly([[4*a,3],[2*b,1]])+' = 2x('+poly([[2*a,2],[b,0]])+'). Phương trình '+poly([[2*a,2],[b,0]])+' = 0 '+(n===3?'có hai nghiệm phân biệt khác 0 (a, b trái dấu), nên có 3 điểm cực trị.':'vô nghiệm (a, b cùng dấu), nên chỉ có điểm cực trị x = 0.'))}),
+G(1,'H',4,()=>{const c=cub(),{p,q,f}=c,l=ri(-4,1),r=l+ri(2,5),mx=ri(0,1),pts=[l,r,...[p,q].filter(x=>x>l&&x<r)],vs=pts.map(f),v=mx?Math.max(...vs):Math.min(...vs);
+ return mk('H','Giá trị '+(mx?'lớn nhất':'nhỏ nhất')+' của hàm số y = '+c.txt+' trên đoạn ['+num(l)+'; '+num(r)+'] bằng',num(v),[...new Set(vs)].filter(x=>x!==v).map(num).concat([num(v+2),num(v-2),num(-v)]),'Tính giá trị tại hai đầu mút và các điểm tới hạn thuộc đoạn: '+pts.map(x=>'y('+num(x)+') = '+num(f(x))).join(', ')+'. '+(mx?'Lớn nhất':'Nhỏ nhất')+' là '+num(v)+'.')}),
+G(1,'V',0,()=>{const A=[ri(-4,4),ri(-4,4),ri(-4,4)],D=[nz(-3,3),nz(-3,3),ri(-3,3)],B=add(A,D),n=D.reduce((s,x)=>s+x*x,0);
+ return mk('V','Cho A'+v3(A)+' và B'+v3(B)+'. Độ dài đoạn AB bằng',sq(n),[sq(n+1),sq(n-1),sq(n+2),String(n)],'AB = '+v3(D)+', |AB| = √('+D.map(x=>x*x).join(' + ')+') = '+rt(n)+'.')}),
+G(1,'V',1,()=>{const x1=nz(-3,3),x2=nz(-3,3),k=pk([2,3,-2]),m0=nz(-4,4);
+ return mk('V','Hai vectơ a = ('+num(x1)+'; '+num(x2)+'; m) và b = '+vec(k*x1,k*x2,k*m0)+' cùng phương khi m bằng',num(m0),[num(-m0),num(m0+1),num(m0-1),num(k*m0)],'Ta có b = '+num(k)+'·a, nên '+num(k*m0)+' = '+num(k)+'·m, suy ra m = '+num(m0)+'.')}),
+G(1,'V',2,()=>{const b=[nz(-3,3),nz(-3,3),nz(-3,3)],a1=nz(-4,4),a2=nz(-4,4),S=a1*b[0]+a2*b[1];if(S%b[2])return;const m=-S/b[2];
+ return mk('V','Cho a = ('+num(a1)+'; '+num(a2)+'; m) và b = '+v3(b)+'. Hai vectơ vuông góc với nhau khi m bằng',num(m),[num(-m),num(m+1),num(m-1),num(S)],'a·b = '+num(S)+' '+(b[2]<0?'−':'+')+' '+(Math.abs(b[2])===1?'':Math.abs(b[2]))+'m = 0 ⇔ m = '+num(m)+'.')}),
+G(1,'V',3,()=>{const g=r3(),A=[nz(-5,5),ri(-5,5),nz(-5,5)],B=[ri(-5,5),nz(-5,5),ri(-5,5)],C=g.map((x,i)=>3*x-A[i]-B[i]);
+ return mk('V','Trọng tâm tam giác ABC với A'+v3(A)+', B'+v3(B)+', C'+v3(C)+' có tọa độ',v3(g),[g.map(x=>3*x),[g[0]+1,g[1],g[2]],[g[0],g[1]+1,g[2]-1]].map(v3),'Lấy trung bình cộng tọa độ ba đỉnh: '+v3(g)+'.')}),
+G(1,'V',4,()=>{const M=[nz(-5,5),nz(-5,5),nz(-5,5)],i=ri(0,2),pl=['(Oyz)','(Oxz)','(Oxy)'][i],z=j=>M.map((x,k)=>k===j?0:x);
+ return mk('V','Hình chiếu vuông góc của M'+v3(M)+' lên mặt phẳng '+pl+' có tọa độ',v3(z(i)),[v3(z((i+1)%3)),v3(z((i+2)%3)),v3(M.map((x,k)=>k===i?-x:x))],'Hình chiếu lên mặt phẳng '+pl+' giữ nguyên hai tọa độ còn lại và cho tọa độ '+['x','y','z'][i]+' bằng 0.')}),
+G(1,'S',0,()=>{const{t,h}=mt(4,2,9),m=mean(t);
+ return mk('S',h+' Số trung bình của mẫu số liệu là',num(m),[num(t.reduce((s,g)=>s+(g[0]+g[1])/2,0)/4),num(m+1),num(m-1),num(qt(t,.5).v)],'Lấy giá trị đại diện của từng nhóm nhân với tần số rồi chia cho n = '+N_(t)+': x̄ = '+num(m)+'.')}),
+vr(1,4,1),
+G(1,'S',2,()=>{const{t,h}=mt(4,2,9),p=pk([.25,.5,.75]),r=qt(t,p),n=N_(t),g=r.g,nm=p===.25?'Tứ phân vị thứ nhất Q₁':p===.5?'Trung vị Q₂':'Tứ phân vị thứ ba Q₃';
+ return mk('S',h+' '+nm+' của mẫu số liệu gần nhất với',num(r.v),[num((g[0]+g[1])/2),num(g[0]+n*p/g[2]*(g[1]-g[0])),num(r.v+ri(1,3)),num(g[1])],'Với n = '+n+', np = '+num(n*p)+' thuộc nhóm ['+g[0]+'; '+g[1]+'). Q = '+g[0]+' + ('+num(n*p)+' − '+r.c+')/'+g[2]+' · '+(g[1]-g[0])+' ≈ '+num(r.v)+'.')})
+);
+
+/* ===== Vận dụng (d tăng dần = khó dần) ===== */
+const sd=(k,d)=>G(2,'S',d,()=>{const{t,h}=mt(k,2,9),v=varr(t),s=Math.sqrt(v);
+ return mk('S',h+' Độ lệch chuẩn của mẫu số liệu gần nhất với',num(s),[num(v),num(Math.sqrt(varr(t,N_(t)-1))),num(s+1),num(s-1)],'Phương sai s² ≈ '+num(v)+', nên s = √s² ≈ '+num(s)+'.')});
+const dq=(k,d)=>G(2,'S',d,()=>{const{t,h}=mt(k,3,12),a=qt(t,.25),b=qt(t,.75),r=b.v-a.v;
+ return mk('S',h+' Khoảng tứ phân vị ΔQ của mẫu số liệu gần nhất với',num(r),[num(b.v),num(a.v),num(r+2),num(t[k-1][1]-t[0][0])],'Q₁ ≈ '+num(a.v)+', Q₃ ≈ '+num(b.v)+', nên ΔQ = Q₃ − Q₁ ≈ '+num(r)+'.')});
+MK.push(
+G(2,'V',1,()=>{const F1=[nz(-4,4),ri(-4,4),nz(-4,4)],F2=[ri(-4,4),nz(-4,4),nz(-4,4)],r=add(F1,F2).map(x=>-x);
+ return mk('V','Hai lực F₁ = '+v3(F1)+' và F₂ = '+v3(F2)+' cùng tác dụng lên một vật. Để vật cân bằng cần thêm lực F₃ có tọa độ',v3(r),[r.map(x=>-x),sub(F1,F2),sub(F2,F1)].map(v3),'Vật cân bằng khi F₁ + F₂ + F₃ = 0, nên F₃ = −(F₁ + F₂) = '+v3(r)+'.')}),
+G(2,'H',2,()=>{const a=ri(1,3),X=3*a*a;
+ return mk('H','Tìm tất cả giá trị của m để hàm số y = x³ − '+3*a+'x² + mx đồng biến trên ℝ','m ≥ '+X,['m ≤ '+X,'m > '+X,'m ≥ '+9*a*a],'y′ = 3x² − '+6*a+'x + m ≥ 0 với mọi x ⇔ Δ′ = '+9*a*a+' − 3m ≤ 0 ⇔ m ≥ '+X+'.')}),
+sd(4,3),
+G(2,'V',4,()=>{const a=ri(2,5),b=ri(2,6),ang=pk([60,120]),s=ang===60?1:-1,N=a*a+b*b+s*a*b;
+ return mk('V','Cho |a| = '+a+', |b| = '+b+' và góc giữa a, b bằng '+ang+'°. Độ dài vectơ a + b bằng',sq(N),[sq(a*a+b*b-s*a*b),sq(a*a+b*b),String(a+b)],'a·b = '+a+'·'+b+'·cos '+ang+'° = '+num(s*a*b/2)+'. |a + b|² = '+a*a+' + '+b*b+' + 2·'+(s<0?'('+num(s*a*b/2)+')':num(s*a*b/2))+' = '+N+', nên |a + b| = '+rt(N)+'.')}),
+G(2,'H',5,()=>{const p=ri(2,6);
+ return mk('H','Giá trị nhỏ nhất của hàm số y = x + '+p*p+'/x trên khoảng (0; +∞) bằng',String(2*p),[String(p),String(p*p),String(2*p*p),String(p+1)],'y′ = 1 − '+p*p+'/x² = 0 ⇔ x = '+p+'. y′ đổi dấu từ âm sang dương nên giá trị nhỏ nhất là y('+p+') = '+2*p+'.')}),
+G(2,'V',6,()=>{const A=r3(),B=r3(),C=r3(),D=sub(add(A,C),B);
+ return mk('V','Cho A'+v3(A)+', B'+v3(B)+', C'+v3(C)+'. Điểm D để ABCD là hình bình hành có tọa độ',v3(D),[sub(add(A,B),C),sub(add(B,C),A),add(add(A,B),C)].map(v3),'ABCD là hình bình hành ⇔ AB = DC ⇔ D = A + C − B = '+v3(D)+'.')}),
+dq(4,7),
+G(2,'H',8,()=>{const b=ri(-3,3),k=nz(-3,3),c=ri(-4,4),rem=c+k*(b+k);if(!rem)return;
+ return mk('H','Đồ thị hàm số y = ('+poly([[1,2],[b,1],[c,0]])+')/('+lin(1,-k)+') có tiệm cận xiên là','y = '+lin(1,b+k),['y = '+lin(1,b-k),'y = '+lin(1,b),'y = '+lin(1,-(b+k))],'Chia đa thức: y = '+lin(1,b+k)+(rem<0?' − ':' + ')+Math.abs(rem)+'/('+lin(1,-k)+'). Phần dư tiến về 0 khi x → ±∞ nên tiệm cận xiên là y = '+lin(1,b+k)+'.')}),
+G(2,'V',9,()=>{const A=r3(),u=[nz(-3,3),ri(-3,3),nz(-3,3)],w=[ri(-3,3),nz(-3,3),ri(-3,3)],B=add(A,u),C=add(A,w),cr=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],N=cr.reduce((s,x)=>s+x*x,0);if(N<9||!sqfree(N))return;
+ return mk('V','Tam giác ABC có A'+v3(A)+', B'+v3(B)+', C'+v3(C)+'. Diện tích tam giác ABC bằng','√'+N+'/2',['√'+N,'√'+N+'/4','√'+(N+4)+'/2','√'+(N-4)+'/2'],'AB = '+v3(u)+', AC = '+v3(w)+'. [AB, AC] = '+v3(cr)+', |[AB, AC]| = √'+N+'. Diện tích S = ½·|[AB, AC]| = √'+N+'/2.')}),
+G(2,'S',10,()=>{const a=ri(2,6),b=ri(2,6),x=ri(3,12),m=(5*a+15*x+25*b)/(a+x+b);if(a===b||m*2!==Math.round(m*2))return;
+ return mk('S','Mẫu ghép nhóm có [0; 10): '+a+', [10; 20): x, [20; 30): '+b+' và số trung bình bằng '+num(m)+'. Giá trị của x là',String(x),[String(x+1),String(x-1),String(x+2)],'Ta có ('+5*a+' + 15x + '+25*b+')/('+(a+b)+' + x) = '+num(m)+', suy ra x = '+x+'.')}),
+G(2,'H',11,()=>{const k=ri(2,5);
+ return mk('H','Giá trị lớn nhất của hàm số y = x/(x² + '+k*k+') trên ℝ bằng','1/'+2*k,['1/'+k,'1/'+k*k,'1/'+2*k*k,'1/'+(k+1)],'y′ = ('+k*k+' − x²)/(x² + '+k*k+')² = 0 ⇔ x = ±'+k+'. y đạt giá trị lớn nhất tại x = '+k+': y('+k+') = '+k+'/'+2*k*k+' = 1/'+2*k+'.')}),
+G(2,'V',12,()=>{const A=[nz(-4,4),nz(-4,4),nz(-4,4)],B=[nz(-4,4),nz(-4,4),nz(-4,4)],n=A[0]**2+A[1]**2+A[2]**2-B[0]**2-B[1]**2-B[2]**2,dn=2*(A[2]-B[2]);if(!dn||n%dn)return;const m=n/dn;
+ return mk('V','Cho A'+v3(A)+' và B'+v3(B)+'. Điểm M thuộc trục Oz sao cho MA = MB có tọa độ',vec(0,0,m),[vec(0,0,-m),vec(0,0,m+1),vec(0,0,m-1)],'Với M(0; 0; m): MA² = '+(A[0]**2+A[1]**2)+' + ('+num(A[2])+' − m)² và MB² = '+(B[0]**2+B[1]**2)+' + ('+num(B[2])+' − m)². Cho MA² = MB² ta được m = '+num(m)+'.')}),
+vr(2,3,13),
+G(2,'H',14,()=>{const x0=ri(1,3);
+ return mk('H','Tìm m để hàm số y = x³ − 3mx² + 3(m² − 1)x đạt cực đại tại x = '+x0,'m = '+(x0+1),['m = '+(x0-1),'m = '+x0,'m = '+(x0-1)+' hoặc m = '+(x0+1)],'y′ = 3(x − m − 1)(x − m + 1) có hai nghiệm m − 1 và m + 1. Hệ số của x³ dương nên điểm cực đại là nghiệm nhỏ hơn: m − 1 = '+x0+', suy ra m = '+(x0+1)+'.')}),
+G(2,'V',15,()=>{const A=r3(),u=[nz(-3,3),nz(-3,3),nz(-3,3)],B=add(A,u),c1=ri(-3,3),c2=ri(-3,3),S=u[0]*(c1-A[0])+u[1]*(c2-A[1]);if(S%u[2]||(c1===A[0]&&c2===A[1]))return;const m=A[2]-S/u[2];
+ return mk('V','Cho A'+v3(A)+', B'+v3(B)+' và C('+num(c1)+'; '+num(c2)+'; m). Tam giác ABC vuông tại A khi m bằng',num(m),[num(-m),num(m+1),num(m-1),num(A[2])],'AB = '+v3(u)+', AC = ('+num(c1-A[0])+'; '+num(c2-A[1])+'; '+(A[2]?'m '+(A[2]<0?'+ ':'− ')+Math.abs(A[2]):'m')+'). AB·AC = 0 ⇔ '+num(S)+' '+(u[2]<0?'−':'+')+' '+(Math.abs(u[2])===1?'':Math.abs(u[2])+'·')+(A[2]?'(m '+(A[2]<0?'+ ':'− ')+Math.abs(A[2])+')':'m')+' = 0 ⇔ m = '+num(m)+'.')}),
+dq(5,16),
+G(2,'H',17,()=>{const k=ri(1,3),M=2*k**3;
+ return mk('H','Phương trình x³ − '+3*k*k+'x = m có ba nghiệm phân biệt khi và chỉ khi','−'+M+' < m < '+M,['m > '+M,'m < −'+M+' hoặc m > '+M,'−'+k**3+' < m < '+k**3],'f(x) = x³ − '+3*k*k+'x có f′(x) = 0 ⇔ x = ±'+k+', cực đại f(−'+k+') = '+M+', cực tiểu f('+k+') = −'+M+'. Đường thẳng y = m cắt đồ thị tại ba điểm phân biệt khi −'+M+' < m < '+M+'.')}),
+G(2,'V',18,()=>{const A=[ri(-3,3),ri(-3,3),ri(1,4)],B=[ri(-3,3),ri(-3,3),ri(1,4)],N=(A[0]-B[0])**2+(A[1]-B[1])**2+(A[2]+B[2])**2,N0=(A[0]-B[0])**2+(A[1]-B[1])**2+(A[2]-B[2])**2;
+ return mk('V','Cho A'+v3(A)+' và B'+v3(B)+'. Điểm M thay đổi trên mặt phẳng (Oxy). Giá trị nhỏ nhất của MA + MB bằng',sq(N),[sq(N0),sq(N+2),sq(N-2)],'A và B nằm cùng phía so với (Oxy). Lấy B′'+v3([B[0],B[1],-B[2]])+' đối xứng với B qua (Oxy): MA + MB = MA + MB′ ≥ AB′ = '+rt(N)+'.')}),
+G(2,'H',19,()=>{const a=6*ri(1,4),V=2*a**3/27;
+ return mk('H','Từ tấm tôn hình vuông cạnh '+a+' cm, cắt bỏ bốn hình vuông cạnh x ở bốn góc rồi gập thành hộp không nắp. Thể tích lớn nhất của hộp bằng',V+' cm³',[num(a**3/16)+' cm³',num(a**3/27)+' cm³',(V+a)+' cm³'],'V(x) = x('+a+' − 2x)², 0 < x < '+a/2+'. V′ = ('+a+' − 2x)('+a+' − 6x) = 0 ⇔ x = '+a/6+', V′ đổi dấu từ dương sang âm nên V lớn nhất là V('+a/6+') = '+V+' cm³.')}),
+vr(2,5,20)
+);
+
+/* chọn đề cho một lượt chơi: mỗi mức lấy cân bằng 3 chủ đề */
+function plan(){
+ const sel=(tier,n)=>{const by={H:[],V:[],S:[]};MK.forEach(m=>m.tier===tier&&by[m.t].push(m));for(const k in by)by[k]=shuffle(by[k]);const ks=shuffle(['H','V','S']),out=[];for(let i=0;out.length<n;i++){const a=by[ks[i%3]];if(a.length)out.push(a.pop());else if(!ks.some(k=>by[k].length))break}return out};
+ return[...shuffle(sel(0,12)),...shuffle(sel(1,16)),...sel(2,20).sort((a,b)=>a.d-b.d)].map(m=>({m}));
+}
+/* câu đã gặp được nhớ trong trình duyệt để các lượt sau không lặp lại */
+let seen=new Set();try{seen=new Set(JSON.parse(localStorage.getItem('rsm-seen')||'[]'))}catch(e){}
+const saveSeen=()=>{try{if(seen.size>1500)seen.clear();localStorage.setItem('rsm-seen',JSON.stringify([...seen]))}catch(e){}};
+function getQ(m0){
+ const cand=[m0,...shuffle(MK.filter(m=>m!==m0&&m.tier===m0.tier&&m.t===m0.t)).sort((a,b)=>Math.abs(a.d-m0.d)-Math.abs(b.d-m0.d))];
+ for(const m of cand)for(let i=0;i<(m.st?1:12);i++){const q=m.gen();if(!seen.has(q.q))return q}
+ seen.clear();return m0.gen();
+}
+
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const prep=q=>({...q,opts:shuffle(q.o.map((t,i)=>({t,ok:i===0})))});
+const tierOf=i=>i<12?0:i<28?1:2;
+const fmt=n=>String(n);
+
+const cv=$('cv'),cx=cv.getContext('2d');cv.width=cv.height=N*C;
+let snake,dir,queue,food,solved,deck,cur,timer,state='idle',answered=false,best=0;
+try{best=+localStorage.getItem('rsm-best')||0}catch(e){}
+
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function placeFood(){
+  const used=new Set(snake.map(s=>s.x+','+s.y));let p;
+  do{p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(used.has(p.x+','+p.y));
+  food=p;
+}
+function draw(){
+  cx.fillStyle=css('--card');cx.fillRect(0,0,cv.width,cv.height);
+  cx.strokeStyle=css('--grid');cx.lineWidth=1;cx.beginPath();
+  for(let i=1;i<N;i++){cx.moveTo(i*C+.5,0);cx.lineTo(i*C+.5,N*C);cx.moveTo(0,i*C+.5);cx.lineTo(N*C,i*C+.5)}
+  cx.stroke();
+  if(!snake)return;
+  const r=7,pad=2;
+  snake.forEach((s,i)=>{
+    cx.fillStyle=i?css('--snake'):css('--snake-head');
+    cx.beginPath();cx.roundRect(s.x*C+pad,s.y*C+pad,C-2*pad,C-2*pad,r);cx.fill();
+  });
+  const h=snake[0],ex=dir.x,ey=dir.y,px=-ey,py=ex;
+  cx.fillStyle=css('--card');
+  [-1,1].forEach(k=>{cx.beginPath();cx.arc(h.x*C+C/2+ex*5+px*5*k,h.y*C+C/2+ey*5+py*5*k,3,0,7);cx.fill()});
+  cx.fillStyle=css('--food');cx.beginPath();cx.arc(food.x*C+C/2,food.y*C+C/2,C/2-3,0,7);cx.fill();
+  cx.fillStyle=css('--card');cx.font='800 '+(C-12)+'px '+css('--font');cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('?',food.x*C+C/2,food.y*C+C/2+1);
+}
+function hud(){
+  $('sSolved').textContent=solved;$('sLen').textContent=snake.length;$('sBest').textContent=best;
+  const cur=tierOf(Math.min(solved,TOTAL-1));let start=0;
+  document.querySelectorAll('.seg').forEach((el,t)=>{
+    const n=TIERS[t].n,done=Math.max(0,Math.min(n,solved-start));start+=n;
+    el.firstChild.firstChild.style.width=(done/n*100)+'%';el.classList.toggle('cur',t===cur);
+  });
+}
+function buildProg(){
+  $('prog').innerHTML='';
+  TIERS.forEach(t=>{
+    const s=document.createElement('div');s.className='seg';s.style.flex=t.n+' 1 0';
+    s.innerHTML='<i><u></u></i><small></small>';s.lastChild.textContent=t.name+' · '+t.n;
+    $('prog').appendChild(s);
+  });
+}
+function showOv(title,text,list,btn){
+  $('ovT').textContent=title;$('ovP').textContent=text;$('ovP').hidden=!text;
+  $('ovL').innerHTML='';(list||[]).forEach(l=>{const li=document.createElement('li');li.textContent=l;$('ovL').appendChild(li)});
+  $('ovB').textContent=btn;$('ov').hidden=false;$('ovB').focus();
+}
+function newGame(){
+  snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir={x:1,y:0};queue=[];solved=0;
+  deck=plan();
+  placeFood();hud();draw();
+}
+function loop(){clearInterval(timer);timer=setInterval(tick,TIERS[tierOf(solved)].speed)}
+function start(){newGame();$('ov').hidden=true;$('modal').hidden=true;state='run';loop()}
+function tick(){
+  if(queue.length)dir=queue.shift();
+  const h=snake[0];
+  const gx=h.x+dir.x,gy=h.y+dir.y;
+  if(gx<0||gy<0||gx>=N||gy>=N){crash();return}
+  snake.unshift({x:gx,y:gy});
+  if(snake[0].x===food.x&&snake[0].y===food.y){ask()}else snake.pop();
+  draw();
+}
+function crash(){
+  clearInterval(timer);state='over';draw();
+  showOv('Rắn đâm vào tường','Bạn đã trả lời đúng '+solved+' câu. Chơi lại từ đầu nhé.',null,'Chơi lại');
+}
+function turn(dx,dy){
+  if(state!=='run')return;
+  const l=queue.length?queue[queue.length-1]:dir;
+  if((dx===-l.x&&dy===-l.y)||(dx===l.x&&dy===l.y))return;
+  if(queue.length<2)queue.push({x:dx,y:dy});
+}
+function ask(){
+  state='ask';answered=false;clearInterval(timer);draw();
+  const q=cur=prep(getQ(deck[solved].m)),t=tierOf(solved);seen.add(q.q);saveSeen();
+  $('qTier').textContent=TIERS[t].name;$('qNo').textContent='Câu '+(solved+1)+'/'+TOTAL;$('qTopic').textContent=TOPIC[q.t];
+  $('qText').textContent=q.q;$('fb').hidden=true;$('next').hidden=true;
+  const box=$('opts');box.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const b=document.createElement('button');b.className='opt';
+    b.innerHTML='<b></b><span></span>';b.firstChild.textContent='ABCD'[i];b.lastChild.textContent=o.t;
+    b.onclick=()=>answer(i);box.appendChild(b);
+  });
+  $('modal').hidden=false;$('modal').querySelector('.card').scrollTop=0;
+}
+function answer(i){
+  if(state!=='ask'||answered)return;answered=true;
+  const q=cur,ok=q.opts[i].ok,btns=[...$('opts').children];
+  btns.forEach((b,k)=>{b.disabled=true;if(q.opts[k].ok)b.classList.add('ok');else if(k===i)b.classList.add('bad')});
+  const fb=$('fb');fb.className='fb '+(ok?'ok':'bad');fb.hidden=false;
+  fb.innerHTML='<strong></strong><span></span>';
+  fb.firstChild.textContent=ok?'Chính xác! Rắn dài thêm một đốt.':'Chưa đúng. Đáp án đúng là '+'ABCD'[q.opts.findIndex(o=>o.ok)]+'.';
+  fb.lastChild.textContent=q.e;
+  const nx=$('next');nx.hidden=false;
+  if(ok){
+    solved++;if(solved>best){best=solved;try{localStorage.setItem('rsm-best',best)}catch(e){}}
+    nx.textContent=solved===TOTAL?'Xem kết quả':'Tiếp tục chơi';nx.onclick=resume;
+  }else{
+    fb.lastChild.textContent=q.e+' Bạn đã trả lời đúng '+solved+' câu liên tiếp.';
+    nx.textContent='Chơi lại từ đầu';nx.onclick=start;state='over';
+  }
+  hud();nx.focus();
+}
+function resume(){
+  $('modal').hidden=true;
+  if(solved===TOTAL){state='win';draw();showOv('Hoàn thành 48/48 câu','Bạn đã trả lời đúng tất cả các câu hỏi. Rắn dài '+snake.length+' đốt.',null,'Chơi lại');return}
+  placeFood();state='run';hud();draw();loop();
+}
+buildProg();newGame();
+showOv('Sẵn sàng chưa?','',[
+  'Ăn mồi có dấu ? để nhận câu hỏi. Đúng thì rắn dài thêm một đốt và chơi tiếp, sai thì chơi lại từ đầu.',
+  'Rắn chạm tường là thua. Chạm vào thân thì không sao.'
+],'Bắt đầu chơi');
+$('ovB').onclick=start;
+
+const KEYS={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(state==='ask'){const m={'1':0,'2':1,'3':2,'4':3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];if(m!==undefined)answer(m);return}
+  const v=KEYS[e.key]||KEYS[e.key.toLowerCase()];
+  if(v&&state==='run'){e.preventDefault();turn(v[0],v[1])}
+});
+$('bU').onclick=()=>turn(0,-1);$('bD').onclick=()=>turn(0,1);$('bL').onclick=()=>turn(-1,0);$('bR').onclick=()=>turn(1,0);
+let t0=null;const bd=$('board');
+bd.addEventListener('touchstart',e=>{t0=e.touches[0]},{passive:true});
+bd.addEventListener('touchend',e=>{
+  if(!t0)return;const t=e.changedTouches[0],dx=t.clientX-t0.clientX,dy=t.clientY-t0.clientY;t0=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  Math.abs(dx)>Math.abs(dy)?turn(Math.sign(dx),0):turn(0,Math.sign(dy));
+});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+})();
+</script>
+
+</body>
+</html>
